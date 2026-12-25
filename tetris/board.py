@@ -22,13 +22,15 @@ class Board:
         return True
 
     def lock(self, tetromino):
-        for y, row in enumerate(tetromino.shape):
-            for x, cell in enumerate(row):
-                if cell:
-                    ny = tetromino.y + y
-                    nx = tetromino.x + x
-                    if 0 <= ny < ROWS:
-                        self.grid[ny][nx] = tetromino.color
+        """Place a fully visible, valid piece. Reject a top-out atomically."""
+        cells = [(tetromino.x + x, tetromino.y + y)
+                 for y, row in enumerate(tetromino.shape)
+                 for x, cell in enumerate(row) if cell]
+        if not self.valid(tetromino) or any(y < 0 for _, y in cells):
+            return False
+        for x, y in cells:
+            self.grid[y][x] = tetromino.color
+        return True
 
     def clear_lines(self):
         new_grid = [row for row in self.grid if any(cell is None for cell in row)]

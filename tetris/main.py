@@ -110,13 +110,31 @@ def hard_drop():
     score += dist * 2
 
 def spawn_next():
-    global current, next_queue, can_hold
+    global current, next_queue, can_hold, running, fall_time
     current = next_queue.pop(0)
     next_queue.append(new_tetromino())
     can_hold = True
+    fall_time = 0
+    if not board.valid(current):
+        running = False
+
+
+def settle_current():
+    global lines_cleared_total, score, level, running
+    if not board.lock(current):
+        running = False
+        return
+    cleared = board.clear_lines()
+    if cleared:
+        lines_cleared_total += cleared
+        base = {1: 100, 2: 300, 3: 500, 4: 800}.get(cleared, 0)
+        score += base * level
+        level = 1 + lines_cleared_total // 10
+    spawn_next()
+
 
 def hold():
-    global current, hold_piece, can_hold
+    global current, hold_piece, can_hold, running
     if not can_hold:
         return
     if hold_piece is None:
@@ -127,12 +145,17 @@ def hold():
         hold_piece = Tetromino(hold_piece.type)
         current = Tetromino(current.type)
     can_hold = False
+    if not board.valid(current):
+        running = False
 
 while running:
     dt = clock.tick(FPS)
     for event in pygame.event.get():
+        if not running:
+            break
         if event.type == pygame.QUIT:
             running = False
+            break
 
         if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_p:
@@ -158,17 +181,7 @@ while running:
             elif event.key == pygame.K_SPACE:
                 if not paused:
                     hard_drop()
-                    board.lock(current)
-                    cleared = board.clear_lines()
-                    if cleared:
-                        lines_cleared_total += cleared
-                        base = {1: 100, 2: 300, 3: 500, 4: 800}.get(cleared, 0)
-                        score += base * level
-                        level = 1 + lines_cleared_total // 10
-                    if board.is_game_over():
-                        running = False
-                    else:
-                        spawn_next()
+                    settle_current()
             elif event.key == pygame.K_c:
                 hold()
 
@@ -176,6 +189,8 @@ while running:
             if event.key == pygame.K_DOWN:
                 down_pressed = False
 
+    if not running:
+        break
     if paused:
         screen.fill(BLACK)
         txt = font.render("PAUSED", True, WHITE)
@@ -192,19 +207,11 @@ while running:
         if board.valid(current, dy=1):
             current.y += 1
         else:
-            board.lock(current)
-            cleared = board.clear_lines()
-            if cleared:
-                lines_cleared_total += cleared
-                base = {1: 100, 2: 300, 3: 500, 4: 800}.get(cleared, 0)
-                score += base * level
-                level = 1 + lines_cleared_total // 10
-            if board.is_game_over():
-                running = False
-            else:
-                spawn_next()
+            settle_current()
         fall_time = 0
 
+    if not running:
+        break
     screen.fill(BLACK)
     draw_grid()
     draw_board()
